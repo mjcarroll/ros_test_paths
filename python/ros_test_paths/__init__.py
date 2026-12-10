@@ -35,7 +35,7 @@ import tempfile
 from typing import Optional, Union
 
 __all__ = ['TempCopy', 'copy_to_temp', 'executable', 'scratch_dir', 'source_dir', 'source_file', 'temp_dir',
-           'test_file']
+           'test_dir', 'test_file']
 
 _ENV_OVERRIDE = 'ROS_TEST_SOURCE_DIR'
 
@@ -95,7 +95,7 @@ def source_dir(anchor: Optional[str] = None, _depth: int = 0) -> Path:
     if found is None:
         raise RuntimeError(
             'ros_test_paths: cannot locate the package source directory: not under Bazel '
-            '(or package.xml is not in the runfiles; use ros_py_test or add //:package.xml to '
+            '(or package.xml is not in the runfiles; add //:package.xml to '
             f'data) and no package.xml above {anchor!r}. Set {_ENV_OVERRIDE} to override.')
     return found
 
@@ -106,8 +106,33 @@ def source_file(*parts: str, anchor: Optional[str] = None) -> Path:
 
 
 def test_file(*parts: str, anchor: Optional[str] = None) -> Path:
-    """Path of a file relative to the package's ``test/`` directory."""
-    return source_dir(anchor, _depth=1).joinpath('test', *parts)
+    """
+    Path of an existing file relative to the package's ``test/`` directory.
+
+    :raises FileNotFoundError: if it does not exist or is not a regular file.
+    """
+    path = source_dir(anchor, _depth=1).joinpath('test', *parts)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f'ros_test_paths: test_file: no such file: {path} '
+            "(under Bazel, check the test's data; for a directory use test_dir())")
+    return path
+
+
+def test_dir(*parts: str, anchor: Optional[str] = None) -> Path:
+    """
+    Path of an existing directory relative to the package's ``test/`` directory.
+
+    With no parts, ``test/`` itself.
+
+    :raises FileNotFoundError: if it does not exist or is not a directory.
+    """
+    path = source_dir(anchor, _depth=1).joinpath('test', *parts)
+    if not path.is_dir():
+        raise FileNotFoundError(
+            f'ros_test_paths: test_dir: no such directory: {path} '
+            "(under Bazel, check the test's data; for a file use test_file())")
+    return path
 
 
 def executable(name: str, package_path: str = '') -> Path:

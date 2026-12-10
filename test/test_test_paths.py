@@ -12,8 +12,24 @@ import ros_test_paths
 def test_env_override_wins(monkeypatch):
     monkeypatch.setenv('ROS_TEST_SOURCE_DIR', '/some/where')
     assert ros_test_paths.source_dir() == Path('/some/where')
-    assert ros_test_paths.test_file('a', 'b.yaml') == Path('/some/where/test/a/b.yaml')
     assert ros_test_paths.source_file('x.txt') == Path('/some/where/x.txt')
+
+
+def test_file_and_dir_require_the_right_kind(tmp_path, monkeypatch):
+    (tmp_path / 'test' / 'a').mkdir(parents=True)
+    (tmp_path / 'test' / 'a' / 'b.yaml').write_text('x')
+    monkeypatch.setenv('ROS_TEST_SOURCE_DIR', str(tmp_path))
+
+    assert ros_test_paths.test_file('a', 'b.yaml') == tmp_path / 'test' / 'a' / 'b.yaml'
+    assert ros_test_paths.test_dir('a') == tmp_path / 'test' / 'a'
+    assert ros_test_paths.test_dir() == tmp_path / 'test'
+
+    for parts in (('a',), ('missing.yaml',)):
+        with pytest.raises(FileNotFoundError, match='no such file'):
+            ros_test_paths.test_file(*parts)
+    for parts in (('a', 'b.yaml'), ('missing',)):
+        with pytest.raises(FileNotFoundError, match='no such directory'):
+            ros_test_paths.test_dir(*parts)
 
 
 def test_finds_this_package():
@@ -21,6 +37,7 @@ def test_finds_this_package():
     root = ros_test_paths.source_dir()
     assert (root / 'package.xml').is_file()
     assert ros_test_paths.test_file('test_test_paths.py').is_file()
+    assert (ros_test_paths.test_dir() / 'test_test_paths.py').is_file()
 
 
 def test_unconfigured_explains_itself(tmp_path, monkeypatch):

@@ -27,9 +27,30 @@ TEST(TestPaths, env_override_wins)
 {
   set_env("ROS_TEST_SOURCE_DIR", "/some/where");
   EXPECT_EQ(ros_test_paths::source_dir(), std::filesystem::path("/some/where"));
-  EXPECT_EQ(ros_test_paths::test_file("a", "b.yaml"), std::filesystem::path("/some/where/test/a/b.yaml"));
   EXPECT_EQ(ros_test_paths::source_file("x.txt"), std::filesystem::path("/some/where/x.txt"));
   set_env("ROS_TEST_SOURCE_DIR", "");
+}
+
+TEST(TestPaths, test_file_and_test_dir_require_the_right_kind)
+{
+  namespace fs = std::filesystem;
+  const fs::path root = fs::temp_directory_path() / "ros_test_paths_kinds";
+  fs::remove_all(root);
+  fs::create_directories(root / "test" / "a");
+  {std::ofstream(root / "test" / "a" / "b.yaml") << "x";}
+  set_env("ROS_TEST_SOURCE_DIR", root.string().c_str());
+
+  EXPECT_EQ(ros_test_paths::test_file("a", "b.yaml"), root / "test" / "a" / "b.yaml");
+  EXPECT_EQ(ros_test_paths::test_dir("a"), root / "test" / "a");
+  EXPECT_TRUE(fs::equivalent(ros_test_paths::test_dir(), root / "test"));
+
+  EXPECT_THROW(ros_test_paths::test_file("a"), std::runtime_error);
+  EXPECT_THROW(ros_test_paths::test_file("missing.yaml"), std::runtime_error);
+  EXPECT_THROW(ros_test_paths::test_dir("a", "b.yaml"), std::runtime_error);
+  EXPECT_THROW(ros_test_paths::test_dir("missing"), std::runtime_error);
+
+  set_env("ROS_TEST_SOURCE_DIR", "");
+  fs::remove_all(root);
 }
 
 TEST(TestPaths, copy_to_c_buffer)

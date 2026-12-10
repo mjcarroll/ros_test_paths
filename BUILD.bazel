@@ -16,7 +16,7 @@ cc_test(name = "probe", srcs = ["test/probe.cpp"], deps = ["@rules_cc//cc/runfil
 exports_files(["package.xml"])
 
 load("@rules_python//python:defs.bzl", "py_library")
-load(":defs.bzl", "ros_cc_test", "ros_py_test")
+load("@rosdistro//python:defs.bzl", "py_pytest")
 
 py_library(
     name = "ros_test_paths_py",
@@ -25,14 +25,23 @@ py_library(
     deps = ["@rules_python//python/runfiles"],
 )
 
-ros_py_test(
+py_pytest(
     name = "test_test_paths_py",
     srcs = ["test/test_test_paths.py"],
+    data = ["//:package.xml"],
+    deps = [":ros_test_paths_py"],
 )
 
-ros_cc_test(
+cc_test(
     name = "test_test_paths_cpp",
     srcs = ["test/test_test_paths.cpp"],
-    data = ["test/test_test_paths.cpp"],
-    deps = ["@rosdistro//cc:googletest"],
+    data = [
+        "test/test_test_paths.cpp",
+        "//:package.xml",
+    ],
+    deps = [
+        ":ros_test_paths",
+        "@rosdistro//cc:googletest",
+        "@rules_cc//cc/runfiles",
+    ],
 )

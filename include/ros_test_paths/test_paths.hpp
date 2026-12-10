@@ -75,8 +75,8 @@ inline std::string bazel_source_dir(std::string & error)
   const std::string sentinel = runfiles->Rlocation(repo + "/package.xml");
   std::error_code ec;
   if (sentinel.empty() || !std::filesystem::exists(sentinel, ec)) {
-    error = "package.xml of " + repo + " is not in the runfiles (use ros_cc_test, or add "
-      "//:package.xml to the test's data)";
+    error = "package.xml of " + repo + " is not in the runfiles (add //:package.xml to "
+      "the test's data)";
     return {};
   }
   return std::filesystem::path(sentinel).parent_path().string();
@@ -98,7 +98,8 @@ inline std::filesystem::path source_dir()
     dir = detail::bazel_source_dir(why);
   }
 #else
-  std::string why = "built without Bazel runfiles support";
+  std::string why = "built without Bazel runfiles support; under Bazel, add "
+    "@rules_cc//cc/runfiles directly to the test's deps";
 #endif
   if (dir.empty()) {
     throw std::runtime_error(
@@ -118,11 +119,35 @@ std::filesystem::path source_file(const Args & ... args)
   return p;
 }
 
-/// Path of a file relative to the package's test/ directory, e.g. test_file("a.yaml").
+/// Path of an existing file relative to the package's test/ directory, e.g. test_file("a.yaml").
+/// \throws std::runtime_error if it does not exist or is not a regular file.
 template<typename ... Args>
 std::filesystem::path test_file(const Args & ... args)
 {
-  return source_file("test", args ...);
+  const std::filesystem::path p = source_file("test", args ...);
+  std::error_code ec;
+  if (!std::filesystem::is_regular_file(p, ec)) {
+    throw std::runtime_error(
+            "ros_test_paths: test_file: no such file: " + p.string() +
+            " (under Bazel, check the test's data; for a directory use test_dir())");
+  }
+  return p;
+}
+
+/// Path of an existing directory relative to the package's test/ directory, e.g.
+/// test_dir("resources"). With no arguments, test/ itself.
+/// \throws std::runtime_error if it does not exist or is not a directory.
+template<typename ... Args>
+std::filesystem::path test_dir(const Args & ... args)
+{
+  const std::filesystem::path p = source_file("test", args ...);
+  std::error_code ec;
+  if (!std::filesystem::is_directory(p, ec)) {
+    throw std::runtime_error(
+            "ros_test_paths: test_dir: no such directory: " + p.string() +
+            " (under Bazel, check the test's data; for a file use test_file())");
+  }
+  return p;
 }
 
 /// Copy the package root into a C buffer. Convenience for tests written against C APIs.

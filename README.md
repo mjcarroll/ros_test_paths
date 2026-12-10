@@ -2,10 +2,14 @@
 
 One API for tests to find their resources, working the same under CMake (colcon) and Bazel.
 
-- **C++** (`ros_test_paths/test_paths.hpp`, header-only): `source_dir()`, `source_file()`, `test_file()`, `copy_source_dir()`, `temp_dir()`, `scratch_dir()`, `copy_to_temp()` / `TempCopy`.
+- **C++** (`ros_test_paths/test_paths.hpp`, header-only): `source_dir()`, `source_file()`, `test_file()`, `test_dir()`, `copy_source_dir()`, `temp_dir()`, `scratch_dir()`, `copy_to_temp()` / `TempCopy`.
 - **Python** (`ros_test_paths`): the same, plus `executable(name)` for sibling built executables.
 
 Package root lookup order: env `ROS_TEST_SOURCE_DIR`; compile define `ROS_TEST_PROJECT_SOURCE_DIR` (CMake, via `ros_test_paths_enable()`); Bazel runfiles (sentinel `package.xml`); else an error naming the reason. Python walks up to the nearest `package.xml` instead of using a define.
+
+## Files and directories
+
+Name files in full with `test_file("resources", "a.yaml")`; it fails if the file is missing. Use `test_dir("resources")` only when a directory itself is needed.
 
 ## CMake
 
@@ -19,11 +23,22 @@ target_link_libraries(my_test ros_test_paths::ros_test_paths)
 
 ## Bazel
 
+Only tests that look up files with `ros_test_paths` need anything extra; all others are unchanged.
+
 ```starlark
-load("@ros_test_paths//:defs.bzl", "ros_cc_test", "ros_py_test")
-ros_cc_test(name = "my_test", srcs = ["my_test.cpp"])
+cc_test(
+    name = "my_test",
+    srcs = ["my_test.cpp"],
+    data = ["//:package.xml"],
+    deps = [
+        "@ros_test_paths",
+        "@rules_cc//cc/runfiles",
+    ],
+)
 ```
 
-The macros add the runfiles dep (needed for `BAZEL_CURRENT_REPOSITORY`) and `//:package.xml` as data. Export it from the package: `exports_files(["package.xml"])`.
+- `@rules_cc//cc/runfiles` must be a *direct* dep: Bazel only defines `BAZEL_CURRENT_REPOSITORY` for targets that depend on it directly.
+- `//:package.xml` marks the package root in the runfiles. Export it from the package: `exports_files(["package.xml"])`.
+- Python tests need `@ros_test_paths//:ros_test_paths_py` in `deps` and `//:package.xml` in `data`.
 
 Status: spike. See https://github.com/mjcarroll/ros-project-management/issues/83.
